@@ -1,20 +1,12 @@
-import { createHmac } from "node:crypto";
-
 type State =
   | { state: "hit"; prompt: string }
   | { state: "claimed"; lease: string }
-  | { state: "pending" | "limited" | "monthly_limit" | "done" };
-
-export function visitorKey(request: Request) {
-  const ip = request.headers.get("x-vercel-forwarded-for")?.split(",")[0].trim() || "unknown";
-  return createHmac("sha256", process.env.VIDREVERSE_CACHE_TOKEN || "").update(ip).digest("hex");
-}
+  | { state: "pending" | "done" };
 
 export async function videoCache(shortcode: string, data: {
-  p_visitor?: string;
   p_lease?: string;
   p_prompt?: string;
-}) {
+} = {}) {
   const { SUPABASE_URL: url, SUPABASE_PUBLISHABLE_KEY: key, VIDREVERSE_CACHE_TOKEN: token } = process.env;
   if (!url || !key || !token) throw new Error("Cache configuration is missing");
   const response = await fetch(new URL("/rest/v1/rpc/vidreverse_cache_request", url), {

@@ -1,5 +1,5 @@
 import { openInstagramVideo, readReelShortcode, videoErrorResponse, videoNoStore, VideoRequestError } from "@/lib/instagram-video";
-import { videoCache, visitorKey } from "@/lib/video-cache";
+import { videoCache } from "@/lib/video-cache";
 import { reverseVideo } from "@/lib/video-reverse";
 
 export const runtime = "nodejs";
@@ -10,7 +10,7 @@ export async function POST(request: Request) {
   let claim: { shortcode: string; lease: string } | undefined;
   try {
     const shortcode = await readReelShortcode(request);
-    const cache = await videoCache(shortcode, { p_visitor: visitorKey(request) }).catch(() => {
+    const cache = await videoCache(shortcode).catch(() => {
       throw new VideoRequestError("VidReverse is temporarily unavailable. Try again shortly.", 503);
     });
     if (cache.state === "hit") {
@@ -18,12 +18,6 @@ export async function POST(request: Request) {
     }
     if (cache.state === "pending") {
       return Response.json({ status: "processing" }, { status: 202, headers: { ...videoNoStore, "Retry-After": "3" } });
-    }
-    if (cache.state === "limited") {
-      throw new VideoRequestError("The daily limit for new prompts has been reached. Try again tomorrow.", 429);
-    }
-    if (cache.state === "monthly_limit") {
-      throw new VideoRequestError("The free monthly allowance for new prompts has been used. Try again next month.", 429);
     }
     if (cache.state !== "claimed") throw new Error("Unexpected cache state");
 
