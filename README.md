@@ -2,7 +2,7 @@
 
 [VidReverse](https://vidreverse.com) turns public Instagram Reels and video posts into copyable AI prompts. Paste a link, or replace `instagram.com` with `vidreverse.com` in a `/reel/`, `/reels/`, or `/p/` link.
 
-Public clips above 14 MB are compressed for analysis. The maximum source size is 80 MB, and clips that need compression can be up to 5 minutes long.
+VidReverse samples timestamped video frames, transcribes speech with OpenAI Whisper, and writes the prompt with GPT-5.4 mini through Vercel AI Gateway. The maximum source size is 80 MB, and videos above 14 MB can be up to 5 minutes long.
 
 ## Run locally
 
