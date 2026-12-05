@@ -11,6 +11,8 @@ export function VideoReversePage({ initialUrl }: { initialUrl?: string }) {
           </Link>
           <a
             href="https://github.com/filiksyos/vidreverse"
+            target="_blank"
+            rel="noopener noreferrer"
             className="ml-auto inline-flex items-center gap-2 rounded border-2 border-zinc-900 bg-white px-3 py-1.5 text-sm font-semibold shadow-[2px_2px_0_0_#18181b] transition-transform hover:-translate-x-px hover:-translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d31611]"
           >
             GitHub
