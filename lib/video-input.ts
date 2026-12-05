@@ -18,7 +18,7 @@ const inputOptions = ["-protocol_whitelist", "file", "-f", "mov"];
 const tooLarge = () => new VideoRequestError("This Instagram video is over 80 MB. Try a shorter clip.", 413);
 const invalidVideo = () => new VideoRequestError("This Instagram video could not be read as an MP4. Try another post.", 422);
 
-async function extractMedia(source: string, directory: string, bytes: number, signal: AbortSignal) {
+async function extractMedia(source: string, directory: string, bytes: number, signal: AbortSignal, framesOnly: boolean) {
   if (!ffmpegPath) throw new VideoRequestError("Video processing is temporarily unavailable.", 503);
   const ffmpeg = ffmpegPath;
   const input = [...inputOptions, "-i", source];
@@ -45,7 +45,7 @@ async function extractMedia(source: string, directory: string, bytes: number, si
   const processMedia = (args: string[]) => run(ffmpeg, [
     "-hide_banner", "-loglevel", "error", "-nostdin", "-threads", "2", "-filter_threads", "2", ...args,
   ], { signal, timeout: 15_000 });
-  const frameCount = Math.min(16, Math.ceil(duration / 2));
+  const frameCount = Math.min(framesOnly ? 3 : 16, Math.ceil(duration / 2));
   const timestamps = Array.from({ length: frameCount }, (_, index) => (duration * (index + 0.5)) / frameCount);
   const frames = [];
   const audioPath = join(directory, "speech.mp3");
@@ -66,10 +66,10 @@ async function extractMedia(source: string, directory: string, bytes: number, si
       signal.throwIfAborted();
     }
     if (!frames.length) throw invalidVideo();
-    if (hasAudio) {
+    if (hasAudio && !framesOnly) {
       await processMedia([...input, "-map", "0:a:0", "-vn", "-ac", "1", "-ar", "16000", "-b:a", "48k", audioPath]);
     }
-    const audio = hasAudio ? await readFile(audioPath) : null;
+    const audio = hasAudio && !framesOnly ? await readFile(audioPath) : null;
     console.info("[vidreverse] prepared video", { frames: frames.length, duration, hasAudio });
     return { frames, duration, audio };
   } catch (error) {
@@ -79,7 +79,7 @@ async function extractMedia(source: string, directory: string, bytes: number, si
   }
 }
 
-export async function prepareVideo(video: Response, signal: AbortSignal) {
+export async function prepareVideo(video: Response, signal: AbortSignal, { framesOnly = false } = {}) {
   if (!video.body) throw new VideoRequestError("Instagram returned an empty video.", 502);
   if (Number(video.headers.get("content-length")) > maxSourceBytes) {
     await video.body.cancel();
@@ -104,7 +104,7 @@ export async function prepareVideo(video: Response, signal: AbortSignal) {
       throw new VideoRequestError("Instagram interrupted the video download. Try again shortly.", 502);
     }
     if (!bytes) throw new VideoRequestError("Instagram returned an empty video.", 502);
-    return await extractMedia(source, directory, bytes, signal);
+    return await extractMedia(source, directory, bytes, signal, framesOnly);
   } finally {
     await rm(directory, { recursive: true, force: true }).catch(() => {});
   }

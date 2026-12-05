@@ -1,5 +1,7 @@
 import { openInstagramVideo, readReelShortcode, videoErrorResponse, videoNoStore, VideoRequestError } from "@/lib/instagram-video";
 import { videoCache } from "@/lib/video-cache";
+import { prepareVideo } from "@/lib/video-input";
+import { promptWithReferences, referenceFrames } from "@/lib/reference-frames";
 import { reverseVideo } from "@/lib/video-reverse";
 
 export const runtime = "nodejs";
@@ -14,7 +16,17 @@ export async function POST(request: Request) {
       throw new VideoRequestError("VidReverse is temporarily unavailable. Try again shortly.", 503);
     });
     if (cache.state === "hit") {
-      return Response.json({ prompt: cache.prompt }, { headers: { ...videoNoStore, "X-VidReverse-Cache": "HIT" } });
+      const references = await (async () => {
+        const saved = await referenceFrames(shortcode);
+        if (saved.length) return saved;
+        const signal = AbortSignal.any([request.signal, AbortSignal.timeout(24_000)]);
+        const video = await openInstagramVideo(shortcode, signal);
+        const { frames } = await prepareVideo(video, signal, { framesOnly: true });
+        return referenceFrames(shortcode, frames);
+      })().catch(() => []);
+      return Response.json({ prompt: promptWithReferences(cache.prompt, references), references }, {
+        headers: { ...videoNoStore, "X-VidReverse-Cache": "HIT" },
+      });
     }
     if (cache.state === "pending") {
       return Response.json({ status: "processing" }, { status: 202, headers: { ...videoNoStore, "Retry-After": "3" } });
@@ -24,7 +36,11 @@ export async function POST(request: Request) {
     claim = { shortcode, lease: cache.lease };
     const signal = AbortSignal.any([request.signal, AbortSignal.timeout(165_000)]);
     const video = await openInstagramVideo(shortcode, signal);
-    const prompt = await reverseVideo(video, signal);
+    const { prompt, frames } = await reverseVideo(video, signal);
+    const references = await referenceFrames(shortcode, frames).catch(() => {
+      console.warn("[vidreverse] reference frames could not be saved");
+      return [];
+    });
     try {
       await videoCache(shortcode, { p_lease: cache.lease, p_prompt: prompt });
     } catch {
@@ -32,7 +48,9 @@ export async function POST(request: Request) {
       await videoCache(shortcode, { p_lease: cache.lease }).catch(() => {});
     }
     claim = undefined;
-    return Response.json({ prompt }, { headers: { ...videoNoStore, "X-VidReverse-Cache": "MISS" } });
+    return Response.json({ prompt: promptWithReferences(prompt, references), references }, {
+      headers: { ...videoNoStore, "X-VidReverse-Cache": "MISS" },
+    });
   } catch (error) {
     if (claim) await videoCache(claim.shortcode, { p_lease: claim.lease }).catch(() => {});
     const failure = error instanceof Error && error.name === "TimeoutError"

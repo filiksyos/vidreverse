@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+import type { ReferenceFrame } from "@/lib/reference-frames";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { PromptMarkdown } from "@/components/prompt-markdown";
 import { parseInstagramReel } from "@/lib/instagram-reel";
@@ -22,6 +24,7 @@ export function VideoReverse({ initialUrl = "" }: { initialUrl?: string }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [prompt, setPrompt] = useState("");
+  const [references, setReferences] = useState<ReferenceFrame[]>([]);
   const [copyStatus, setCopyStatus] = useState("");
   const resultRef = useRef<HTMLElement>(null);
   const requestRef = useRef<AbortController | null>(null);
@@ -35,6 +38,7 @@ export function VideoReverse({ initialUrl = "" }: { initialUrl?: string }) {
     if (requestRef.current) return;
     setError("");
     setPrompt("");
+    setReferences([]);
     setCopyStatus("");
     if (!parseInstagramReel(source)) {
       setError("Paste a public Instagram Reel or video link.");
@@ -63,6 +67,7 @@ export function VideoReverse({ initialUrl = "" }: { initialUrl?: string }) {
           throw new Error(data?.error || "Prompt generation failed. Try again.");
         }
         setPrompt(data.prompt);
+        setReferences(Array.isArray(data.references) ? data.references : []);
         break;
       }
     } catch (err) {
@@ -160,6 +165,32 @@ export function VideoReverse({ initialUrl = "" }: { initialUrl?: string }) {
               </button>
             </div>
             <span role="status" className={copyStatus.startsWith("Select") ? "mb-2 block text-sm" : "sr-only"}>{copyStatus}</span>
+            {references.length > 0 && (
+              <div className="mb-4">
+                <h3 className="mb-2 text-sm font-semibold text-zinc-700">Reference frames</h3>
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  {references.map(({ seconds, url }) => (
+                    <a
+                      key={url}
+                      href={url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="min-w-0 flex-1 overflow-hidden rounded-lg border border-zinc-200 bg-white text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d31611]"
+                    >
+                      <Image
+                        src={url}
+                        alt={`Reference frame at ${seconds.toFixed(1)} seconds`}
+                        width={188}
+                        height={120}
+                        className="h-20 w-full bg-zinc-100 object-contain sm:h-28"
+                        unoptimized
+                      />
+                      <span className="block px-1 py-1 text-xs font-medium text-zinc-700">{seconds.toFixed(1)}s</span>
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
             <div className="max-h-[min(70vh,32rem)] overflow-auto rounded-lg border border-zinc-200 bg-white p-4 text-sm leading-relaxed wrap-break-word text-zinc-800">
               <PromptMarkdown>{prompt}</PromptMarkdown>
             </div>
