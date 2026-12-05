@@ -14,6 +14,10 @@ VidReverse samples timestamped video frames, transcribes speech with OpenAI Whis
 
 Run `pnpm lint` and `pnpm build` to check changes.
 
+## Cached reels preview
+
+This branch adds the read-only viewer at `/cached-reels`. Apply the viewer migration, then provision a separate random token and insert its SHA-256 digest into `vidreverse_private.viewer_settings (token_sha256)`. Set `VIDREVERSE_CACHE_VIEW_TOKEN` only on protected previews or for local development.
+
 ## License
 
 [MIT](LICENSE)
