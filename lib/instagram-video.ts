@@ -10,9 +10,12 @@ export class VideoRequestError extends Error {
 
 export function videoErrorResponse(error: unknown, fallback: string) {
   const known = error instanceof VideoRequestError;
-  if (!known) console.error("[instagram-video] Unexpected failure", error instanceof Error ? error.name : "unknown");
+  const status = known ? error.status : 502;
+  const reason = known ? error.message : error instanceof Error ? error.name : "unknown";
+  if (status >= 500) console.warn("[vidreverse] request failed", { status, reason });
+  else if (status !== 400) console.info("[vidreverse] request declined", { status, reason });
   return Response.json({ error: known ? error.message : fallback }, {
-    status: known ? error.status : 502,
+    status,
     headers: videoNoStore,
   });
 }
@@ -66,8 +69,8 @@ async function fetchMedia(url: string, signal: AbortSignal): Promise<Response | 
   return null;
 }
 
-async function publicEmbedCandidates(shortcode: string, signal: AbortSignal) {
-  const url = new URL(`/p/${shortcode}/embed/`, "https://www.instagram.com");
+async function publicEmbedCandidates(shortcode: string, kind: "p" | "reel", signal: AbortSignal) {
+  const url = new URL(`/${kind}/${shortcode}/embed/`, "https://www.instagram.com");
   try {
     const response = await fetch(url, {
       headers: { Accept: "text/html" },
@@ -77,22 +80,23 @@ async function publicEmbedCandidates(shortcode: string, signal: AbortSignal) {
     });
     if (!response.ok || !response.headers.get("content-type")?.includes("text/html")) {
       await response.body?.cancel();
-      return [];
+      return { urls: [], unavailable: response.status === 429 || response.status >= 500 };
     }
     const html = await response.text();
     // Instagram serializes its public embed data as JSON inside a script string.
     const decoded = html.replace(/\\+"/g, '"').replace(/\\+\//g, "/");
     const candidates = [...decoded.matchAll(/"video_url"\s*:\s*"([^"<>\s]+)"/g)];
-    return candidates.map((match) => {
+    const urls = candidates.map((match) => {
       try {
         return JSON.parse(`"${match[1]}"`) as string;
       } catch {
         return "";
       }
     });
+    return { urls, unavailable: false };
   } catch (error) {
     console.warn("[instagram-video] Public embed failed", error instanceof Error ? error.name : "unknown");
-    return [];
+    return { urls: [], unavailable: true };
   }
 }
 
@@ -121,8 +125,8 @@ async function searchApiCandidates(shortcode: string, key: string, signal: Abort
 
 export async function openInstagramVideo(shortcode: string, requestSignal: AbortSignal) {
   const key = process.env.SEARCHAPI_API_KEY?.trim();
-  const embed = await publicEmbedCandidates(shortcode, requestSignal);
-  const candidates = new Set(embed.filter(isInstagramMediaUrl));
+  const embed = await publicEmbedCandidates(shortcode, "p", requestSignal);
+  const candidates = new Set(embed.urls.filter(isInstagramMediaUrl));
 
   async function tryCandidates(urls: string[]) {
     const cdnSignal = AbortSignal.any([requestSignal, AbortSignal.timeout(35_000)]);
@@ -144,6 +148,12 @@ export async function openInstagramVideo(shortcode: string, requestSignal: Abort
 
   const publicVideo = await tryCandidates([...candidates]);
   if (publicVideo) return publicVideo;
+  requestSignal.throwIfAborted();
+  const reel = await publicEmbedCandidates(shortcode, "reel", requestSignal);
+  const reelUrls = reel.urls.filter((url) => isInstagramMediaUrl(url) && !candidates.has(url));
+  const reelVideo = await tryCandidates(reelUrls);
+  if (reelVideo) return reelVideo;
+  reelUrls.forEach((url) => candidates.add(url));
   if (key) {
     const alternatives = (await searchApiCandidates(shortcode, key, requestSignal))
       .filter((url) => isInstagramMediaUrl(url) && !candidates.has(url));
@@ -151,8 +161,12 @@ export async function openInstagramVideo(shortcode: string, requestSignal: Abort
     if (alternateVideo) return alternateVideo;
     alternatives.forEach((url) => candidates.add(url));
   }
+  requestSignal.throwIfAborted();
   if (candidates.size) {
     throw new VideoRequestError("Instagram’s video server could not deliver this clip. Try again or paste a different link.", 502);
+  }
+  if (embed.unavailable && reel.unavailable) {
+    throw new VideoRequestError("Instagram is temporarily unavailable. Try again shortly.", 503);
   }
   throw new VideoRequestError("Instagram didn’t provide a playable video. Check that it’s public or try a different Reel.", 422);
 }

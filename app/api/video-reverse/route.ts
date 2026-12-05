@@ -31,11 +31,19 @@ export async function POST(request: Request) {
     const signal = AbortSignal.any([request.signal, AbortSignal.timeout(165_000)]);
     const video = await openInstagramVideo(shortcode, signal);
     const prompt = await reverseVideo(video, signal);
-    await videoCache(shortcode, { p_lease: cache.lease, p_prompt: prompt });
+    try {
+      await videoCache(shortcode, { p_lease: cache.lease, p_prompt: prompt });
+    } catch {
+      console.warn("[vidreverse] prompt generated but cache write failed");
+      await videoCache(shortcode, { p_lease: cache.lease }).catch(() => {});
+    }
     claim = undefined;
     return Response.json({ prompt }, { headers: { ...videoNoStore, "X-VidReverse-Cache": "MISS" } });
   } catch (error) {
     if (claim) await videoCache(claim.shortcode, { p_lease: claim.lease }).catch(() => {});
-    return videoErrorResponse(error, "VidReverse could not process this video. Try again shortly.");
+    const failure = error instanceof Error && error.name === "TimeoutError"
+      ? new VideoRequestError("This video took too long to process. Try again or use a shorter clip.", 504)
+      : error;
+    return videoErrorResponse(failure, "VidReverse could not process this video. Try again shortly.");
   }
 }

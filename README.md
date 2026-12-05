@@ -2,6 +2,8 @@
 
 [VidReverse](https://vidreverse.com) turns public Instagram Reels and video posts into copyable AI prompts. Paste a link, or replace `instagram.com` with `vidreverse.com` in a `/reel/`, `/reels/`, or `/p/` link.
 
+Public clips above 14 MB are compressed for analysis. The maximum source size is 80 MB, and clips that need compression can be up to 5 minutes long.
+
 ## Run locally
 
 1. Install Node.js 22 and pnpm 10, then run `pnpm install`.
