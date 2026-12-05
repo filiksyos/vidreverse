@@ -21,12 +21,10 @@ async function referenceRequest<T>(params: Record<string, unknown>) {
   return await response.json() as T | null;
 }
 
-export async function referenceFrames(shortcode: string, frames?: Frame[]): Promise<ReferenceFrame[]> {
+export async function referenceFrames(shortcode: string, frames?: Frame[], version = 2): Promise<ReferenceFrame[]> {
   let photos: { seconds: number; jpeg: string }[] | undefined;
   if (frames?.length) {
-    const selected = [...new Set([0, Math.floor((frames.length - 1) / 2), frames.length - 1])];
-    photos = await Promise.all(selected.map(async (index) => {
-      const { seconds, image } = frames[index];
+    photos = await Promise.all(frames.map(async ({ seconds, image }) => {
       const jpeg = await sharp(image).resize({
         width: 576,
         height: 576,
@@ -40,6 +38,7 @@ export async function referenceFrames(shortcode: string, frames?: Frame[]): Prom
 
   const saved = await referenceRequest<SavedFrames>({
     p_shortcode: shortcode,
+    p_version: version,
     ...(photos?.length ? { p_frames: photos } : {}),
   });
 
@@ -56,6 +55,8 @@ export function readReferenceFrame(id: string, index: number) {
 export function promptWithReferences(prompt: string, references: ReferenceFrame[]) {
   if (!references.length) return prompt;
   return [
+    prompt,
+    "",
     "## Visual reference frames",
     "",
     "Use these images to study framing, lighting, color, and composition. Create an original video with a similar visual feel and fresh assets.",
@@ -63,7 +64,5 @@ export function promptWithReferences(prompt: string, references: ReferenceFrame[
     "- **For code-based video:** Rebuild the scene with shapes, layouts, typography, and animation in code. Draw or source your own assets. Do not display, trace, or load the reference JPEGs in the rendered video.",
     "- **For generative video:** Use these as visual inspiration. Generate a fresh opening frame and animate the new scene. Avoid using a reference as the first frame, background, texture, or still image with only one element moving.",
     ...references.map(({ seconds, url }) => `- [Reference at ${seconds.toFixed(1)}s](${url})`),
-    "",
-    prompt,
   ].join("\n");
 }

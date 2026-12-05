@@ -1,8 +1,7 @@
 import { openInstagramVideo, readReelShortcode, videoErrorResponse, videoNoStore, VideoRequestError } from "@/lib/instagram-video";
 import { videoCache } from "@/lib/video-cache";
-import { prepareVideo } from "@/lib/video-input";
 import { promptWithReferences, referenceFrames } from "@/lib/reference-frames";
-import { reverseVideo } from "@/lib/video-reverse";
+import { rankVideoFrames, reverseVideo } from "@/lib/video-reverse";
 
 export const runtime = "nodejs";
 export const preferredRegion = "iad1";
@@ -19,12 +18,12 @@ export async function POST(request: Request) {
       const references = await (async () => {
         const saved = await referenceFrames(shortcode);
         if (saved.length) return saved;
-        const signal = AbortSignal.any([request.signal, AbortSignal.timeout(24_000)]);
+        const signal = AbortSignal.any([request.signal, AbortSignal.timeout(50_000)]);
         const video = await openInstagramVideo(shortcode, signal);
-        const { frames } = await prepareVideo(video, signal, { framesOnly: true });
+        const frames = await rankVideoFrames(video, signal);
         return referenceFrames(shortcode, frames);
-      })().catch(() => []);
-      return Response.json({ prompt: promptWithReferences(cache.prompt, references), references }, {
+      })().catch(() => referenceFrames(shortcode, undefined, 1).catch(() => []));
+      return Response.json({ prompt: promptWithReferences(cache.prompt, references), promptText: cache.prompt, references }, {
         headers: { ...videoNoStore, "X-VidReverse-Cache": "HIT" },
       });
     }
@@ -48,7 +47,7 @@ export async function POST(request: Request) {
       await videoCache(shortcode, { p_lease: cache.lease }).catch(() => {});
     }
     claim = undefined;
-    return Response.json({ prompt: promptWithReferences(prompt, references), references }, {
+    return Response.json({ prompt: promptWithReferences(prompt, references), promptText: prompt, references }, {
       headers: { ...videoNoStore, "X-VidReverse-Cache": "MISS" },
     });
   } catch (error) {

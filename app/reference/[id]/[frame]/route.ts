@@ -5,7 +5,7 @@ export const preferredRegion = "iad1";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string; frame: string }> }) {
   const { id, frame } = await params;
-  const index = /^([1-3])\.jpg$/.exec(frame);
+  const index = /^([1-5])\.jpg$/.exec(frame);
   if (!index || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id)) {
     return new Response(null, { status: 404 });
   }

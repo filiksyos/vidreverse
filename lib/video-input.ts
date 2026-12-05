@@ -45,7 +45,7 @@ async function extractMedia(source: string, directory: string, bytes: number, si
   const processMedia = (args: string[]) => run(ffmpeg, [
     "-hide_banner", "-loglevel", "error", "-nostdin", "-threads", "2", "-filter_threads", "2", ...args,
   ], { signal, timeout: 15_000 });
-  const frameCount = Math.min(framesOnly ? 3 : 16, Math.ceil(duration / 2));
+  const frameCount = Math.min(16, Math.max(5, Math.ceil(duration / 2)));
   const timestamps = Array.from({ length: frameCount }, (_, index) => (duration * (index + 0.5)) / frameCount);
   const frames = [];
   const audioPath = join(directory, "speech.mp3");

@@ -24,6 +24,7 @@ export function VideoReverse({ initialUrl = "" }: { initialUrl?: string }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [prompt, setPrompt] = useState("");
+  const [promptText, setPromptText] = useState("");
   const [references, setReferences] = useState<ReferenceFrame[]>([]);
   const [copyStatus, setCopyStatus] = useState("");
   const resultRef = useRef<HTMLElement>(null);
@@ -38,6 +39,7 @@ export function VideoReverse({ initialUrl = "" }: { initialUrl?: string }) {
     if (requestRef.current) return;
     setError("");
     setPrompt("");
+    setPromptText("");
     setReferences([]);
     setCopyStatus("");
     if (!parseInstagramReel(source)) {
@@ -67,6 +69,7 @@ export function VideoReverse({ initialUrl = "" }: { initialUrl?: string }) {
           throw new Error(data?.error || "Prompt generation failed. Try again.");
         }
         setPrompt(data.prompt);
+        setPromptText(typeof data.promptText === "string" ? data.promptText : data.prompt);
         setReferences(Array.isArray(data.references) ? data.references : []);
         break;
       }
@@ -165,10 +168,13 @@ export function VideoReverse({ initialUrl = "" }: { initialUrl?: string }) {
               </button>
             </div>
             <span role="status" className={copyStatus.startsWith("Select") ? "mb-2 block text-sm" : "sr-only"}>{copyStatus}</span>
+            <div className="max-h-[min(70vh,32rem)] overflow-auto rounded-lg border border-zinc-200 bg-white p-4 text-sm leading-relaxed wrap-break-word text-zinc-800">
+              <PromptMarkdown>{promptText}</PromptMarkdown>
+            </div>
             {references.length > 0 && (
-              <div className="mb-4">
+              <div className="mt-4">
                 <h3 className="mb-2 text-sm font-semibold text-zinc-700">Reference frames</h3>
-                <div className="flex gap-2 overflow-x-auto pb-1">
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
                   {references.map(({ seconds, url }) => (
                     <a
                       key={url}
@@ -191,9 +197,6 @@ export function VideoReverse({ initialUrl = "" }: { initialUrl?: string }) {
                 </div>
               </div>
             )}
-            <div className="max-h-[min(70vh,32rem)] overflow-auto rounded-lg border border-zinc-200 bg-white p-4 text-sm leading-relaxed wrap-break-word text-zinc-800">
-              <PromptMarkdown>{prompt}</PromptMarkdown>
-            </div>
           </section>
         </div>
       )}

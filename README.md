@@ -4,7 +4,7 @@
 
 VidReverse samples timestamped video frames, transcribes speech with OpenAI Whisper, and writes the prompt with GPT-5.4 mini through Vercel AI Gateway. The maximum source size is 80 MB, and videos above 14 MB can be up to 5 minutes long.
 
-Copied prompts include public JPEG links to up to three timestamped reference frames. The prompt tells video tools how to use the frames as visual guidance while creating original assets.
+Copied prompts include public JPEG links to up to five timestamped reference frames selected for their visual importance. The prompt tells video tools how to use the frames as visual guidance while creating original assets.
 
 ## Run locally
 
