@@ -1,3 +1,4 @@
+import { publicPostVideoUrls } from "./instagram-public-page";
 import { isInstagramMediaUrl, parseInstagramReel } from "./instagram-reel";
 
 export const videoNoStore = { "Cache-Control": "no-store" };
@@ -69,8 +70,11 @@ async function fetchMedia(url: string, signal: AbortSignal): Promise<Response | 
   return null;
 }
 
-async function publicEmbedCandidates(shortcode: string, kind: "p" | "reel", signal: AbortSignal) {
-  const url = new URL(`/${kind}/${shortcode}/embed/`, "https://www.instagram.com");
+async function publicPageCandidates(shortcode: string, source: "embed" | "post" | "reel-embed", signal: AbortSignal) {
+  const path = source === "reel-embed"
+    ? `/reel/${shortcode}/embed/`
+    : `/p/${shortcode}/${source === "embed" ? "embed/" : ""}`;
+  const url = new URL(path, "https://www.instagram.com");
   try {
     const response = await fetch(url, {
       headers: { Accept: "text/html" },
@@ -80,9 +84,12 @@ async function publicEmbedCandidates(shortcode: string, kind: "p" | "reel", sign
     });
     if (!response.ok || !response.headers.get("content-type")?.includes("text/html")) {
       await response.body?.cancel();
-      return { urls: [], unavailable: response.status === 429 || response.status >= 500 };
+      return { urls: [], status: response.status, unavailable: response.status === 429 || response.status >= 500 };
     }
     const html = await response.text();
+    if (source === "post") {
+      return { urls: publicPostVideoUrls(html, shortcode), status: response.status, unavailable: false };
+    }
     // Instagram serializes its public embed data as JSON inside a script string.
     const decoded = html.replace(/\\+"/g, '"').replace(/\\+\//g, "/");
     const candidates = [...decoded.matchAll(/"video_url"\s*:\s*"([^"<>\s]+)"/g)];
@@ -93,10 +100,10 @@ async function publicEmbedCandidates(shortcode: string, kind: "p" | "reel", sign
         return "";
       }
     });
-    return { urls, unavailable: false };
+    return { urls, status: response.status, unavailable: false };
   } catch (error) {
-    console.warn("[instagram-video] Public embed failed", error instanceof Error ? error.name : "unknown");
-    return { urls: [], unavailable: true };
+    console.warn("[instagram-video] Public page request failed", { source, error: error instanceof Error ? error.name : "unknown" });
+    return { urls: [], status: null, unavailable: true };
   }
 }
 
@@ -125,8 +132,7 @@ async function searchApiCandidates(shortcode: string, key: string, signal: Abort
 
 export async function openInstagramVideo(shortcode: string, requestSignal: AbortSignal) {
   const key = process.env.SEARCHAPI_API_KEY?.trim();
-  const embed = await publicEmbedCandidates(shortcode, "p", requestSignal);
-  const candidates = new Set(embed.urls.filter(isInstagramMediaUrl));
+  const candidates = new Set<string>();
 
   async function tryCandidates(urls: string[]) {
     const cdnSignal = AbortSignal.any([requestSignal, AbortSignal.timeout(35_000)]);
@@ -146,14 +152,19 @@ export async function openInstagramVideo(shortcode: string, requestSignal: Abort
     return null;
   }
 
-  const publicVideo = await tryCandidates([...candidates]);
-  if (publicVideo) return publicVideo;
-  requestSignal.throwIfAborted();
-  const reel = await publicEmbedCandidates(shortcode, "reel", requestSignal);
-  const reelUrls = reel.urls.filter((url) => isInstagramMediaUrl(url) && !candidates.has(url));
-  const reelVideo = await tryCandidates(reelUrls);
-  if (reelVideo) return reelVideo;
-  reelUrls.forEach((url) => candidates.add(url));
+  const lookups = [];
+  for (const source of ["embed", "post", "reel-embed"] as const) {
+    requestSignal.throwIfAborted();
+    const page = await publicPageCandidates(shortcode, source, requestSignal);
+    const urls = page.urls.filter((url) => isInstagramMediaUrl(url) && !candidates.has(url));
+    lookups.push({ source, status: page.status, candidates: urls.length, unavailable: page.unavailable });
+    urls.forEach((url) => candidates.add(url));
+    const video = await tryCandidates(urls);
+    if (video) {
+      if (source !== "embed") console.info("[instagram-video] Resolved public fallback", { shortcode, source });
+      return video;
+    }
+  }
   if (key) {
     const alternatives = (await searchApiCandidates(shortcode, key, requestSignal))
       .filter((url) => isInstagramMediaUrl(url) && !candidates.has(url));
@@ -162,10 +173,11 @@ export async function openInstagramVideo(shortcode: string, requestSignal: Abort
     alternatives.forEach((url) => candidates.add(url));
   }
   requestSignal.throwIfAborted();
+  console.info("[instagram-video] No playable source", { shortcode, lookups, searchApiConfigured: Boolean(key) });
   if (candidates.size) {
     throw new VideoRequestError("Instagram’s video server could not deliver this clip. Try again or paste a different link.", 502);
   }
-  if (embed.unavailable && reel.unavailable) {
+  if (lookups.every(({ unavailable }) => unavailable)) {
     throw new VideoRequestError("Instagram is temporarily unavailable. Try again shortly.", 503);
   }
   throw new VideoRequestError("Instagram didn’t provide a playable video. Check that it’s public or try a different Reel.", 422);
