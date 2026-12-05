@@ -3,14 +3,15 @@
 import Image from "next/image";
 import type { ReferenceFrame } from "@/lib/reference-frames";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { VideoGenerationProgress } from "@/components/video-generation-progress";
 import { PromptMarkdown } from "@/components/prompt-markdown";
 import { parseInstagramReel } from "@/lib/instagram-reel";
 
-const wait = (signal: AbortSignal) => new Promise<void>((resolve, reject) => {
+const wait = (signal: AbortSignal, milliseconds: number) => new Promise<void>((resolve, reject) => {
   const timer = setTimeout(() => {
     signal.removeEventListener("abort", abort);
     resolve();
-  }, 3000);
+  }, milliseconds);
   function abort() {
     clearTimeout(timer);
     reject(signal.reason);
@@ -21,7 +22,8 @@ const wait = (signal: AbortSignal) => new Promise<void>((resolve, reject) => {
 
 export function VideoReverse({ initialUrl = "" }: { initialUrl?: string }) {
   const [url, setUrl] = useState(initialUrl);
-  const [loading, setLoading] = useState(false);
+  const [phase, setPhase] = useState<"idle" | "working" | "finalizing">("idle");
+  const loading = phase !== "idle";
   const [error, setError] = useState("");
   const [prompt, setPrompt] = useState("");
   const [promptText, setPromptText] = useState("");
@@ -49,7 +51,7 @@ export function VideoReverse({ initialUrl = "" }: { initialUrl?: string }) {
 
     const request = new AbortController();
     requestRef.current = request;
-    setLoading(true);
+    setPhase("working");
     try {
       const signal = AbortSignal.any([request.signal, AbortSignal.timeout(225_000)]);
       for (;;) {
@@ -61,13 +63,15 @@ export function VideoReverse({ initialUrl = "" }: { initialUrl?: string }) {
         });
         if (response.status === 202) {
           await response.body?.cancel();
-          await wait(signal);
+          await wait(signal, 3000);
           continue;
         }
         const data = await response.json().catch(() => null);
         if (!response.ok || typeof data?.prompt !== "string") {
           throw new Error(data?.error || "Prompt generation failed. Try again.");
         }
+        setPhase("finalizing");
+        await wait(request.signal, 400);
         setPrompt(data.prompt);
         setPromptText(typeof data.promptText === "string" ? data.promptText : data.prompt);
         setReferences(Array.isArray(data.references) ? data.references : []);
@@ -81,7 +85,7 @@ export function VideoReverse({ initialUrl = "" }: { initialUrl?: string }) {
       }
     } finally {
       requestRef.current = null;
-      setLoading(false);
+      setPhase("idle");
     }
   }, []);
 
@@ -145,7 +149,7 @@ export function VideoReverse({ initialUrl = "" }: { initialUrl?: string }) {
                 </button>
               </div>
             </div>
-            {loading && <p role="status" className="mt-4 text-sm text-zinc-700">Analyzing the video and audio…</p>}
+            {loading && <VideoGenerationProgress finalizing={phase === "finalizing"} />}
             {error && <p role="alert" className="mt-4 text-sm font-medium text-red-800">{error}</p>}
           </form>
         </div>
