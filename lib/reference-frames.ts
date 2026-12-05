@@ -21,7 +21,7 @@ async function referenceRequest<T>(params: Record<string, unknown>) {
   return await response.json() as T | null;
 }
 
-export async function referenceFrames(shortcode: string, frames?: Frame[], version = 2): Promise<ReferenceFrame[]> {
+export async function referenceFrames(shortcode: string, frames?: Frame[], version = 3): Promise<ReferenceFrame[]> {
   let photos: { seconds: number; jpeg: string }[] | undefined;
   if (frames?.length) {
     photos = await Promise.all(frames.map(async ({ seconds, image }) => {
@@ -62,7 +62,7 @@ export function promptWithReferences(prompt: string, references: ReferenceFrame[
     "Use these images to study framing, lighting, color, and composition. Create an original video with a similar visual feel and fresh assets.",
     "",
     "- **For code-based video:** Rebuild the scene with shapes, layouts, typography, and animation in code. Draw or source your own assets. Do not display, trace, or load the reference JPEGs in the rendered video.",
-    "- **For generative video:** Use these as visual inspiration. Generate a fresh opening frame and animate the new scene. Avoid using a reference as the first frame, background, texture, or still image with only one element moving.",
+    "- **For generative video:** Use these as visual inspiration. Generate a fresh opening frame. Use the continuous visual timeline and spoken script to animate the new scene between reference timestamps. Avoid using a reference as the first frame, background, texture, or a still image with only one element moving.",
     ...references.map(({ seconds, url }) => `- [Reference at ${seconds.toFixed(1)}s](${url})`),
   ].join("\n");
 }

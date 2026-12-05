@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { createWriteStream } from "node:fs";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable, Transform } from "node:stream";
@@ -42,36 +42,48 @@ async function extractMedia(source: string, directory: string, bytes: number, si
     throw new VideoRequestError("Videos over 14 MB need to be 5 minutes or shorter. Try a shorter clip.", 422);
   }
 
-  const processMedia = (args: string[]) => run(ffmpeg, [
+  const processMedia = (args: string[], timeout = 15_000) => run(ffmpeg, [
     "-hide_banner", "-loglevel", "error", "-nostdin", "-threads", "2", "-filter_threads", "2", ...args,
-  ], { signal, timeout: 15_000 });
-  const frameCount = Math.min(16, Math.max(5, Math.ceil(duration / 2)));
-  const timestamps = Array.from({ length: frameCount }, (_, index) => (duration * (index + 0.5)) / frameCount);
-  const frames = [];
+  ], { signal, timeout });
+  const interval = Math.max(1, Math.ceil(duration / 120));
+  const frameCount = Math.ceil(duration / interval);
   const audioPath = join(directory, "speech.mp3");
   try {
-    for (let index = 0; index < timestamps.length; index += 2) {
-      const batch = await Promise.allSettled(timestamps.slice(index, index + 2).map(async (seconds, offset) => {
-        const path = join(directory, `frame-${index + offset}.jpg`);
-        await processMedia([
-          "-ss", String(seconds), ...input, "-map", "0:v:0", "-frames:v", "1",
-          "-vf", "scale=w='min(768,iw)':h='min(768,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1",
-          "-threads", "1", "-q:v", "3", path,
-        ]);
-        return { seconds, image: await readFile(path) };
-      }));
-      for (const frame of batch) {
-        if (frame.status === "fulfilled") frames.push(frame.value);
-      }
-      signal.throwIfAborted();
-    }
+    await processMedia([
+      ...input, "-map", "0:v:0", "-an",
+      "-vf", `tpad=stop_mode=clone:stop_duration=${interval},fps=1/${interval}:start_time=0:round=near,scale=w='min(768,iw)':h='min(768,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1`,
+      "-frames:v", String(frameCount), "-threads", "1", "-q:v", "3", join(directory, "frame-%03d.jpg"),
+    ], 38_000);
+    const names = (await readdir(directory)).filter((name) => /^frame-\d+\.jpg$/.test(name)).sort();
+    const frames = await Promise.all(names.map(async (name, index) => ({
+      seconds: index * interval,
+      image: await readFile(join(directory, name)),
+    })));
     if (!frames.length) throw invalidVideo();
+
+    let audio: Buffer | null = null;
+    const speechWindows: { start: number; end: number; audio: Buffer }[] = [];
     if (hasAudio && !framesOnly) {
       await processMedia([...input, "-map", "0:a:0", "-vn", "-ac", "1", "-ar", "16000", "-b:a", "48k", audioPath]);
+      audio = await readFile(audioPath);
+      if (duration > 12) {
+        const segmentsPath = join(directory, "speech-segments.csv");
+        await processMedia([
+          "-protocol_whitelist", "file", "-f", "mp3", "-i", audioPath,
+          "-map", "0:a:0", "-c", "copy", "-f", "segment", "-segment_format", "mp3",
+          "-segment_time", String(Math.max(8, Math.ceil(duration / 20))),
+          "-reset_timestamps", "1", "-segment_list", segmentsPath, join(directory, "speech-%03d.mp3"),
+        ]);
+        for (const line of (await readFile(segmentsPath, "utf8")).trim().split("\n")) {
+          const [name, start, end] = line.split(",");
+          if (/^speech-\d+\.mp3$/.test(name) && Number(end) > Number(start)) {
+            speechWindows.push({ start: Number(start), end: Number(end), audio: await readFile(join(directory, name)) });
+          }
+        }
+      }
     }
-    const audio = hasAudio && !framesOnly ? await readFile(audioPath) : null;
-    console.info("[vidreverse] prepared video", { frames: frames.length, duration, hasAudio });
-    return { frames, duration, audio };
+    console.info("[vidreverse] prepared video timeline", { frames: frames.length, interval, duration, hasAudio });
+    return { frames, duration, audio, speechWindows };
   } catch (error) {
     signal.throwIfAborted();
     console.warn("[vidreverse] media extraction failed", error instanceof Error ? error.name : "unknown");

@@ -12,7 +12,7 @@ export async function videoCache(shortcode: string, data: {
   const response = await fetch(new URL("/rest/v1/rpc/vidreverse_cache_request", url), {
     method: "POST",
     headers: { apikey: key, "Content-Type": "application/json" },
-    body: JSON.stringify({ p_token: token, p_shortcode: shortcode, ...data }),
+    body: JSON.stringify({ p_token: token, p_shortcode: shortcode, p_version: 2, ...data }),
     cache: "no-store",
     signal: AbortSignal.timeout(5000),
   });

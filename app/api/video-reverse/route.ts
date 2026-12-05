@@ -22,7 +22,7 @@ export async function POST(request: Request) {
         const video = await openInstagramVideo(shortcode, signal);
         const frames = await rankVideoFrames(video, signal);
         return referenceFrames(shortcode, frames);
-      })().catch(() => referenceFrames(shortcode, undefined, 1).catch(() => []));
+      })().catch(() => referenceFrames(shortcode, undefined, 2).catch(() => []));
       return Response.json({ prompt: promptWithReferences(cache.prompt, references), promptText: cache.prompt, references }, {
         headers: { ...videoNoStore, "X-VidReverse-Cache": "HIT" },
       });
