@@ -90,10 +90,7 @@ export function ReelExamples() {
   }, [reducedMotion]);
 
   return (
-    <section aria-labelledby="reel-examples-title" className="mt-5 w-full min-w-0 max-w-2xl">
-      <div className="mb-3 flex items-center justify-between gap-3 px-1">
-        <h2 id="reel-examples-title" className="text-lg font-bold tracking-tight">Try example Reels</h2>
-      </div>
+    <section aria-label="Example Reels" className="mt-5 w-full min-w-0 max-w-2xl">
       <div ref={viewport} className="reel-examples-viewport">
         <div className="reel-examples-track flex w-max">
           <ReelExampleStrip />
