@@ -1,11 +1,24 @@
 import { openInstagramVideo, readReelShortcode, videoErrorResponse, videoNoStore, VideoRequestError } from "@/lib/instagram-video";
 import { videoCache } from "@/lib/video-cache";
-import { promptWithReferences, referenceFrames } from "@/lib/reference-frames";
+import { promptWithReferences, referenceFrames, type ReferenceFrame } from "@/lib/reference-frames";
 import { rankVideoFrames, reverseVideo } from "@/lib/video-reverse";
 
 export const runtime = "nodejs";
 export const preferredRegion = "iad1";
 export const maxDuration = 180;
+
+const buildDirections = [
+  "## Build and deliver the video",
+  "1. Search GitHub for the hardest visual technique in this brief and for tools that generate that effect. Inspect a working example, maintenance, documentation, timing controls and license. Among suitable options, prefer established repositories with thousands of stars. Check current counts when you can access GitHub. Reuse the best-fitting renderer, component or generator and write custom code for the remaining scene-specific work. For HTML motion consider [HyperFrames](https://github.com/heygen-com/hyperframes), for React timelines [Remotion](https://github.com/remotion-dev/remotion), and for spatial scenes [Three.js](https://github.com/mrdoob/three.js). If search is unavailable, use documented tools already available and disclose that limitation.",
+  "2. Build the first cut with available assets, local tools, and services already connected and authorized for this project. Keep recurring subjects consistent. Time each visible action, label and sound cue to its beat. Where the source has speech, use the supplied script and carry its voice track across cuts. Use a local voice or available licensed footage when an external provider is unavailable.",
+  "3. Render and deliver a playable first cut and the editable project. Check the opening, cuts and ending, listen through the narration, and check captions at phone size. Include the render command and a link to the repository you used.",
+  "4. After showing the result, offer an upgrade only for a specific remaining weakness. For spoken delivery, ask whether the user wants to connect [ElevenLabs](https://elevenlabs.io/app/settings/api-keys) for a closer delivery using an authorized voice. For a shot that needs photorealistic imagery or motion, offer [Higgsfield](https://console.higgsfield.ai) and name the shot it would improve. Use the project’s secure connector or secret settings for credentials. Keep keys out of chat, prompts and source control. Regenerate the affected assets after the user opts in.",
+].join("\n\n");
+
+function promptResult(analysis: string, references: ReferenceFrame[]) {
+  const promptText = [analysis, buildDirections].join("\n\n");
+  return { promptText, prompt: promptWithReferences(promptText, references), references };
+}
 
 export async function POST(request: Request) {
   let claim: { shortcode: string; lease: string } | undefined;
@@ -23,7 +36,7 @@ export async function POST(request: Request) {
         const frames = await rankVideoFrames(video, signal);
         return referenceFrames(shortcode, frames);
       })().catch(() => referenceFrames(shortcode, undefined, 2).catch(() => []));
-      return Response.json({ prompt: promptWithReferences(cache.prompt, references), promptText: cache.prompt, references }, {
+      return Response.json(promptResult(cache.prompt, references), {
         headers: { ...videoNoStore, "X-VidReverse-Cache": "HIT" },
       });
     }
@@ -47,7 +60,7 @@ export async function POST(request: Request) {
       await videoCache(shortcode, { p_lease: cache.lease }).catch(() => {});
     }
     claim = undefined;
-    return Response.json({ prompt: promptWithReferences(prompt, references), promptText: prompt, references }, {
+    return Response.json(promptResult(prompt, references), {
       headers: { ...videoNoStore, "X-VidReverse-Cache": "MISS" },
     });
   } catch (error) {
