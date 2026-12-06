@@ -111,11 +111,11 @@ export function VideoReverse({ initialUrl = "" }: { initialUrl?: string }) {
 
   return (
     <>
-      <div className="w-full max-w-2xl">
+      <div className="flex w-full max-w-2xl flex-col gap-3">
         <div className="relative w-full">
           <div className="pointer-events-none absolute inset-0 translate-x-2 translate-y-2 rounded-xl bg-zinc-900" />
-          <form onSubmit={submit} className="video-link-form relative rounded-xl border-[3px] border-zinc-900 bg-[#fff4da] p-6 in-[.video-reverse-home]:p-3 sm:in-[.video-reverse-home]:p-4">
-            <div className="video-link-fields flex flex-col gap-3 sm:flex-row sm:items-stretch">
+          <form onSubmit={submit} className="relative rounded-xl border-[3px] border-zinc-900 bg-[#fff4da] p-6">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
               <div className="relative min-w-0 flex-1">
                 <div className="pointer-events-none absolute inset-0 translate-x-1 translate-y-1 rounded bg-zinc-900" />
                 <label htmlFor="video-url" className="sr-only">Instagram Reel or video link</label>
@@ -136,7 +136,7 @@ export function VideoReverse({ initialUrl = "" }: { initialUrl?: string }) {
                   className="relative z-10 w-full rounded border-[3px] border-zinc-900 bg-white px-4 py-3 text-base placeholder-zinc-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d31611]"
                 />
               </div>
-              <div className="video-link-submit group relative w-full shrink-0 sm:w-auto">
+              <div className="group relative w-full shrink-0 sm:w-auto">
                 <div className="pointer-events-none absolute inset-0 translate-x-1 translate-y-1 rounded bg-zinc-800" />
                 <button
                   type="submit"
