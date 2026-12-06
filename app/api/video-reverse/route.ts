@@ -1,3 +1,4 @@
+import { cleanCachedScript } from "@/lib/speech-text";
 import { openInstagramVideo, readReelShortcode, videoErrorResponse, videoNoStore, VideoRequestError } from "@/lib/instagram-video";
 import { videoCache } from "@/lib/video-cache";
 import { promptWithReferences, referenceFrames, type ReferenceFrame } from "@/lib/reference-frames";
@@ -35,7 +36,7 @@ export async function POST(request: Request) {
         const frames = await rankVideoFrames(video, signal);
         return referenceFrames(shortcode, frames);
       })().catch(() => referenceFrames(shortcode, undefined, 2).catch(() => []));
-      return Response.json(promptResult(cache.prompt, references), {
+      return Response.json(promptResult(cleanCachedScript(cache.prompt), references), {
         headers: { ...videoNoStore, "X-VidReverse-Cache": "HIT" },
       });
     }

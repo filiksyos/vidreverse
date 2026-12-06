@@ -1,4 +1,5 @@
 import { gateway, generateText, jsonSchema, Output, experimental_transcribe as transcribe } from "ai";
+import { noClearSpeech, speechText } from "./speech-text";
 import sharp from "sharp";
 import { VideoRequestError } from "./instagram-video";
 import { prepareVideo } from "./video-input";
@@ -104,10 +105,11 @@ async function transcribeSpeech(audio: Buffer, windows: Media["speechWindows"], 
   let text = "";
   try {
     const result = await transcribeAudio(audio, AbortSignal.any([signal, AbortSignal.timeout(45_000)]));
-    text = result.text.trim();
+    text = speechText(result.text);
     const segments = result.segments
-      .filter(({ startSecond, endSecond, text }) => endSecond > startSecond && text.trim())
-      .map(({ startSecond, endSecond, text }) => ({ start: startSecond, end: endSecond, text: text.trim() }));
+      .filter(({ startSecond, endSecond, text }) => endSecond > startSecond && speechText(text))
+      .map(({ startSecond, endSecond, text }) => ({ start: startSecond, end: endSecond, text: speechText(text) }));
+    if (!text && segments.length) text = segments.map(segment => segment.text).join(" ");
     if (segments.length || !windows.length || !text) {
       console.info("[vidreverse] speech transcript", { characters: text.length, nativeSegments: segments.length });
       return { text, segments };
@@ -125,7 +127,7 @@ async function transcribeSpeech(audio: Buffer, windows: Media["speechWindows"], 
   for (let start = 0; start < windows.length && !timingSignal.aborted; start += 6) {
     const batch = await Promise.allSettled(windows.slice(start, start + 6).map(async (window) => {
       const result = await transcribeAudio(window.audio, timingSignal);
-      return { start: window.start, end: window.end, text: result.text.trim() };
+      return { start: window.start, end: window.end, text: speechText(result.text) };
     }));
     for (const item of batch) {
       if (item.status === "fulfilled" && item.value.text) segments.push(item.value);
@@ -146,7 +148,7 @@ function timedSpeech(segments: SpeechSegment[]) {
 function scriptAppendix(speech: Speech | null, hasAudio: boolean) {
   if (!speech?.text) {
     return hasAudio
-      ? "\n\n## Spoken script\n\n" + (speech ? "No speech was detected in the source audio." : "Speech transcription was unavailable. Do not assume the source was silent.")
+      ? "\n\n## Spoken script\n\n" + (speech ? noClearSpeech : "Speech transcription was unavailable. Do not assume the source was silent.")
       : "\n\n## Spoken script\n\nThe source has no audio track.";
   }
 
@@ -169,7 +171,7 @@ export async function reverseVideo(video: Response, signal: AbortSignal) {
     ? speech.segments.length
       ? `Use these source speech timing cues to align the visuals:\n${timedSpeech(speech.segments)}`
       : `Source text, in speaking order. Phrase timestamps are unavailable:\n${speech.text}`
-    : "Source dialogue is unavailable.";
+    : speech ? noClearSpeech : "Source dialogue is unavailable. Do not invent narration.";
   try {
     const result = await generateText({
       model: "openai/gpt-5.4-mini",
