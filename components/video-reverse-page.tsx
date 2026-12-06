@@ -21,7 +21,7 @@ export function VideoReversePage({ initialUrl, examples }: { initialUrl?: string
         </div>
       </nav>
 
-      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col items-center gap-6 px-4 py-12 sm:px-6">
+      <main className={`mx-auto flex w-full max-w-4xl flex-1 flex-col items-center gap-6 px-4 sm:px-6 ${examples ? "pt-12" : "py-12"}`}>
         <div className="flex w-full flex-col items-center text-center">
           <h1 className="text-5xl font-extrabold tracking-tighter sm:text-6xl lg:text-7xl">
             Video to Prompt
