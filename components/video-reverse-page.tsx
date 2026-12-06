@@ -1,7 +1,8 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { VideoReverse } from "@/components/video-reverse";
 
-export function VideoReversePage({ initialUrl }: { initialUrl?: string }) {
+export function VideoReversePage({ initialUrl, examples }: { initialUrl?: string; examples?: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col bg-[#fffdf8] text-zinc-900">
       <nav className="sticky top-0 z-50 border-b-[3px] border-zinc-900 bg-[#fffdf8]">
@@ -30,6 +31,7 @@ export function VideoReversePage({ initialUrl }: { initialUrl?: string }) {
           </p>
         </div>
         <VideoReverse key={initialUrl} initialUrl={initialUrl} />
+        {examples}
       </main>
 
       <footer className="border-t border-zinc-200 py-6 text-center text-sm text-zinc-500">

@@ -18,3 +18,52 @@ body {
   color: var(--foreground);
   font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
 }
+
+@keyframes reel-examples-scroll {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.reel-examples-viewport {
+  overflow: clip;
+}
+
+.reel-examples-track {
+  animation: reel-examples-scroll 32s linear infinite;
+}
+
+@media (hover: hover) {
+  .reel-examples-viewport:hover .reel-examples-track {
+    animation-play-state: paused;
+  }
+}
+
+.reel-examples-viewport:has(:focus-visible),
+.reel-examples-viewport[data-paused="true"] {
+  overflow-x: auto;
+}
+
+.reel-examples-viewport:has(:focus-visible) .reel-examples-track,
+.reel-examples-viewport[data-paused="true"] .reel-examples-track {
+  animation: none;
+}
+
+.reel-examples-viewport:has(:focus-visible) [data-reel-duplicate],
+.reel-examples-viewport[data-paused="true"] [data-reel-duplicate] {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reel-examples-viewport:not([data-user-played="true"]) {
+    overflow-x: auto;
+  }
+
+  .reel-examples-viewport:not([data-user-played="true"]) .reel-examples-track {
+    animation: none;
+  }
+
+  .reel-examples-viewport:not([data-user-played="true"]) [data-reel-duplicate] {
+    display: none;
+  }
+}
