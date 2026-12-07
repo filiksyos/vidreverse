@@ -10,13 +10,13 @@ import ffmpegPath from "ffmpeg-static";
 import { VideoRequestError } from "./instagram-video";
 
 const run = promisify(execFile);
-const maxSourceBytes = 80 * 1024 * 1024;
+export const maxSourceBytes = 80 * 1024 * 1024;
 const largeVideoBytes = 14 * 1024 * 1024;
 const maxLargeVideoSeconds = 300;
 const inputOptions = ["-protocol_whitelist", "file", "-f", "mov"];
 
-const tooLarge = () => new VideoRequestError("This Instagram video is over 80 MB. Try a shorter clip.", 413);
-const invalidVideo = () => new VideoRequestError("This Instagram video could not be read as an MP4. Try another post.", 422);
+export const videoTooLarge = () => new VideoRequestError("This video is over 80 MB. Try a shorter clip.", 413);
+const invalidVideo = () => new VideoRequestError("This video could not be read as an MP4. Try another post.", 422);
 
 async function extractMedia(source: string, directory: string, bytes: number, signal: AbortSignal, framesOnly: boolean) {
   if (!ffmpegPath) throw new VideoRequestError("Video processing is temporarily unavailable.", 503);
@@ -92,10 +92,10 @@ async function extractMedia(source: string, directory: string, bytes: number, si
 }
 
 export async function prepareVideo(video: Response, signal: AbortSignal, { framesOnly = false } = {}) {
-  if (!video.body) throw new VideoRequestError("Instagram returned an empty video.", 502);
+  if (!video.body) throw new VideoRequestError("The source returned an empty video.", 502);
   if (Number(video.headers.get("content-length")) > maxSourceBytes) {
     await video.body.cancel();
-    throw tooLarge();
+    throw videoTooLarge();
   }
   const directory = await mkdtemp(join(tmpdir(), "vidreverse-"));
   try {
@@ -104,7 +104,7 @@ export async function prepareVideo(video: Response, signal: AbortSignal, { frame
     const limit = new Transform({
       transform(chunk: Buffer, _encoding, done) {
         bytes += chunk.length;
-        if (bytes > maxSourceBytes) done(tooLarge());
+        if (bytes > maxSourceBytes) done(videoTooLarge());
         else done(null, chunk);
       },
     });
@@ -113,9 +113,9 @@ export async function prepareVideo(video: Response, signal: AbortSignal, { frame
     } catch (error) {
       signal.throwIfAborted();
       if (error instanceof VideoRequestError) throw error;
-      throw new VideoRequestError("Instagram interrupted the video download. Try again shortly.", 502);
+      throw new VideoRequestError("The source interrupted the video download. Try again shortly.", 502);
     }
-    if (!bytes) throw new VideoRequestError("Instagram returned an empty video.", 502);
+    if (!bytes) throw new VideoRequestError("The source returned an empty video.", 502);
     return await extractMedia(source, directory, bytes, signal, framesOnly);
   } finally {
     await rm(directory, { recursive: true, force: true }).catch(() => {});

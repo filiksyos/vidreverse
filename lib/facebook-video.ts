@@ -1,11 +1,15 @@
 import { fetchMetaVideo, VideoRequestError } from "./instagram-video";
 import { facebookReelUrl } from "./reel-source";
+import { maxSourceBytes, videoTooLarge } from "./video-input";
 
 export function facebookVideoCandidates(html: string) {
-  const candidates = [...html.matchAll(/"(?:browser_native_sd_url|browser_native_hd_url|playable_url(?:_quality_hd)?|progressive_url|sd_src(?:_no_ratelimit)?|hd_src(?:_no_ratelimit)?)"\s*:\s*("(?:\\.|[^"\\])*")/g)];
+  const candidates = [...html.matchAll(/"(browser_native_sd_url|browser_native_hd_url|playable_url(?:_quality_hd)?|progressive_url|sd_src(?:_no_ratelimit)?|hd_src(?:_no_ratelimit)?)"\s*:\s*("(?:\\.|[^"\\])*")/g)];
+  // Favor standard definition so a large HD copy cannot crowd out a usable rendition.
+  const priority = (field: string) => /(?:_sd_|^sd_src)/.test(field) ? 0 : /(?:_hd_|^hd_src|_hd$)/.test(field) ? 2 : 1;
+  candidates.sort((a, b) => priority(a[1]) - priority(b[1]));
   return [...new Set(candidates.map((match) => {
     try {
-      return JSON.parse(match[1]) as string;
+      return JSON.parse(match[2]) as string;
     } catch {
       return "";
     }
@@ -15,6 +19,7 @@ export function facebookVideoCandidates(html: string) {
 export async function openFacebookVideo(id: string, signal: AbortSignal) {
   const attempted = new Set<string>();
   let receivedPage = false;
+  let oversized = false;
   const lookupSignal = AbortSignal.any([signal, AbortSignal.timeout(35_000)]);
   const reel = facebookReelUrl(id);
   const embed = new URL("https://www.facebook.com/plugins/video.php");
@@ -47,13 +52,17 @@ export async function openFacebookVideo(id: string, signal: AbortSignal) {
         if (attempted.has(candidate)) continue;
         attempted.add(candidate);
         const video = await fetchMetaVideo(candidate, AbortSignal.any([lookupSignal, AbortSignal.timeout(7_000)])).catch(() => null);
-        if (video) return video;
+        if (!video) continue;
+        if (Number(video.headers.get("content-length")) <= maxSourceBytes) return video;
+        oversized = true;
+        await video.body?.cancel();
       }
     } catch (error) {
       console.warn("[facebook-video] Public lookup failed", error instanceof Error ? error.name : "unknown");
     }
   }
   signal.throwIfAborted();
+  if (oversized) throw videoTooLarge();
   if (!receivedPage && lookupSignal.aborted) throw new VideoRequestError("Facebook took too long to respond. Try again shortly.", 503);
   throw new VideoRequestError("Facebook didn’t provide a playable video. Check that it’s public or try a different Reel.", 422);
 }
