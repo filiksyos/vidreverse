@@ -1,5 +1,5 @@
 import { publicPostVideoUrls } from "./instagram-public-page";
-import { isInstagramMediaUrl, parseInstagramReel } from "./instagram-reel";
+import { isInstagramMediaUrl } from "./instagram-reel";
 
 export const videoNoStore = { "Cache-Control": "no-store" };
 
@@ -21,13 +21,6 @@ export function videoErrorResponse(error: unknown, fallback: string) {
   });
 }
 
-export async function readReelShortcode(request: Request) {
-  const input = await request.json().catch(() => null);
-  const shortcode = typeof input?.url === "string" ? parseInstagramReel(input.url) : null;
-  if (!shortcode) throw new VideoRequestError("Paste a public Instagram Reel or video link.", 400);
-  return shortcode;
-}
-
 type InstagramPost = {
   type?: string;
   link?: unknown;
@@ -45,7 +38,7 @@ function candidateUrls(post: InstagramPost | undefined) {
   return [...new Set(urls.filter((url): url is string => typeof url === "string" && url.length > 0))];
 }
 
-async function fetchMedia(url: string, signal: AbortSignal): Promise<Response | null> {
+export async function fetchMetaVideo(url: string, signal: AbortSignal): Promise<Response | null> {
   for (let redirects = 0; redirects <= 2; redirects++) {
     if (!isInstagramMediaUrl(url)) return null;
     const response = await fetch(url, {
@@ -62,7 +55,7 @@ async function fetchMedia(url: string, signal: AbortSignal): Promise<Response | 
     const location = response.headers.get("location");
     await response.body?.cancel();
     if (!location || ![301, 302, 303, 307, 308].includes(response.status)) {
-      console.warn("[instagram-video] CDN returned", response.status, type ?? "no content type");
+      console.warn("[vidreverse] Meta CDN returned", response.status, type ?? "no content type");
       return null;
     }
     url = new URL(location, url).href;
@@ -141,7 +134,7 @@ export async function openInstagramVideo(shortcode: string, requestSignal: Abort
       const attempt = new AbortController();
       const timer = setTimeout(() => attempt.abort(), 7000);
       try {
-        const video = await fetchMedia(url, AbortSignal.any([attempt.signal, cdnSignal]));
+        const video = await fetchMetaVideo(url, AbortSignal.any([attempt.signal, cdnSignal]));
         if (video) return video;
       } catch (error) {
         console.warn("[instagram-video] CDN request failed", error instanceof Error ? error.name : "unknown");

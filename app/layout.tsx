@@ -4,7 +4,7 @@ import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import "./globals.css";
 
-const description = "Reverse engineer a public Instagram video into an AI prompt you can recreate it from.";
+const description = "Turn public Instagram videos and Facebook Reels into AI prompts you can use to recreate them.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://vidreverse.com"),

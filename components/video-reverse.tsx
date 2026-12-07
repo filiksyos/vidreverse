@@ -5,7 +5,7 @@ import type { ReferenceFrame } from "@/lib/reference-frames";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { VideoGenerationProgress } from "@/components/video-generation-progress";
 import { PromptMarkdown } from "@/components/prompt-markdown";
-import { parseInstagramReel } from "@/lib/instagram-reel";
+import { parseReelSource, reelLinkHelp } from "@/lib/reel-source";
 
 const wait = (signal: AbortSignal, milliseconds: number) => new Promise<void>((resolve, reject) => {
   const timer = setTimeout(() => {
@@ -44,8 +44,8 @@ export function VideoReverse({ initialUrl = "" }: { initialUrl?: string }) {
     setPromptText("");
     setReferences([]);
     setCopyStatus("");
-    if (!parseInstagramReel(source)) {
-      setError("Paste a public Instagram Reel or video link.");
+    if (!parseReelSource(source)) {
+      setError(reelLinkHelp);
       return;
     }
 
@@ -118,14 +118,14 @@ export function VideoReverse({ initialUrl = "" }: { initialUrl?: string }) {
             <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
               <div className="relative min-w-0 flex-1">
                 <div className="pointer-events-none absolute inset-0 translate-x-1 translate-y-1 rounded bg-zinc-900" />
-                <label htmlFor="video-url" className="sr-only">Instagram Reel or video link</label>
+                <label htmlFor="video-url" className="sr-only">Instagram video or Facebook Reel link</label>
                 <input
                   id="video-url"
                   name="videoUrl"
                   type="url"
                   autoComplete="off"
                   maxLength={2048}
-                  placeholder="https://www.instagram.com/reel/…"
+                  placeholder="Paste an Instagram or Facebook link"
                   value={url}
                   onChange={(event) => {
                     setUrl(event.target.value);

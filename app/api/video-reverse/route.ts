@@ -1,5 +1,7 @@
 import { cleanCachedScript } from "@/lib/speech-text";
-import { openInstagramVideo, readReelShortcode, videoErrorResponse, videoNoStore, VideoRequestError } from "@/lib/instagram-video";
+import { openInstagramVideo, videoErrorResponse, videoNoStore, VideoRequestError } from "@/lib/instagram-video";
+import { openFacebookVideo } from "@/lib/facebook-video";
+import { parseReelSource, reelLinkHelp } from "@/lib/reel-source";
 import { videoCache } from "@/lib/video-cache";
 import { promptWithReferences, referenceFrames, type ReferenceFrame } from "@/lib/reference-frames";
 import { rankVideoFrames, reverseVideo } from "@/lib/video-reverse";
@@ -23,7 +25,11 @@ function promptResult(analysis: string, references: ReferenceFrame[]) {
 export async function POST(request: Request) {
   let claim: { shortcode: string; lease: string } | undefined;
   try {
-    const shortcode = await readReelShortcode(request);
+    const input = await request.json().catch(() => null);
+    const source = typeof input?.url === "string" ? parseReelSource(input.url) : null;
+    if (!source) throw new VideoRequestError(reelLinkHelp, 400);
+    const shortcode = source.cacheKey;
+    const openVideo = source.platform === "facebook" ? openFacebookVideo : openInstagramVideo;
     const cache = await videoCache(shortcode).catch(() => {
       throw new VideoRequestError("VidReverse is temporarily unavailable. Try again shortly.", 503);
     });
@@ -32,7 +38,7 @@ export async function POST(request: Request) {
         const saved = await referenceFrames(shortcode);
         if (saved.length) return saved;
         const signal = AbortSignal.any([request.signal, AbortSignal.timeout(50_000)]);
-        const video = await openInstagramVideo(shortcode, signal);
+        const video = await openVideo(source.id, signal);
         const frames = await rankVideoFrames(video, signal);
         return referenceFrames(shortcode, frames);
       })().catch(() => referenceFrames(shortcode, undefined, 2).catch(() => []));
@@ -47,7 +53,7 @@ export async function POST(request: Request) {
 
     claim = { shortcode, lease: cache.lease };
     const signal = AbortSignal.any([request.signal, AbortSignal.timeout(165_000)]);
-    const video = await openInstagramVideo(shortcode, signal);
+    const video = await openVideo(source.id, signal);
     const { prompt, frames } = await reverseVideo(video, signal);
     const references = await referenceFrames(shortcode, frames).catch(() => {
       console.warn("[vidreverse] reference frames could not be saved");

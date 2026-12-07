@@ -1,6 +1,6 @@
 # VidReverse
 
-[VidReverse](https://vidreverse.com) turns public Instagram Reels and video posts into copyable AI prompts. Paste a link, or replace `instagram.com` with `vidreverse.com` in a `/reel/`, `/reels/`, or `/p/` link.
+[VidReverse](https://vidreverse.com) turns public Instagram videos and Facebook Reels into copyable AI prompts. Paste a link, or replace the domain with `vidreverse.com` in an Instagram `/reel/`, `/reels/`, or `/p/` link or a Facebook `/reel/<numeric-id>/` link. Facebook playback depends on the media Facebook exposes to logged-out visitors.
 
 VidReverse samples timestamped video frames, transcribes speech with OpenAI Whisper, and writes the prompt with GPT-5.4 mini through Vercel AI Gateway. The maximum source size is 80 MB, and videos above 14 MB can be up to 5 minutes long.
 

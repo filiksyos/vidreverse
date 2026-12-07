@@ -27,7 +27,7 @@ export function VideoReversePage({ initialUrl, examples }: { initialUrl?: string
             Video to Prompt
           </h1>
           <p className="mt-4 max-w-xl text-lg text-zinc-600">
-            Reverse engineer an Instagram video into an AI prompt.
+            Turn an Instagram video or Facebook Reel into an AI prompt.
           </p>
         </div>
         <VideoReverse key={initialUrl} initialUrl={initialUrl} />
