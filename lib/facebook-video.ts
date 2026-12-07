@@ -16,7 +16,17 @@ export async function openFacebookVideo(id: string, signal: AbortSignal) {
   const attempted = new Set<string>();
   let receivedPage = false;
   const lookupSignal = AbortSignal.any([signal, AbortSignal.timeout(35_000)]);
-  for (const url of [facebookReelUrl(id), `https://www.facebook.com/watch/?v=${id}`]) {
+  const reel = facebookReelUrl(id);
+  const embed = new URL("https://www.facebook.com/plugins/video.php");
+  embed.searchParams.set("href", reel);
+  const sources = [
+    reel.slice(0, -1),
+    `https://www.facebook.com/video.php?v=${id}`,
+    `https://www.facebook.com/watch/?v=${id}`,
+    embed.href,
+  ];
+
+  for (const url of sources) {
     if (lookupSignal.aborted) break;
     try {
       const page = await fetch(url, {
@@ -44,6 +54,6 @@ export async function openFacebookVideo(id: string, signal: AbortSignal) {
     }
   }
   signal.throwIfAborted();
-  if (!receivedPage) throw new VideoRequestError("Facebook is temporarily unavailable. Try again shortly.", 503);
+  if (!receivedPage && lookupSignal.aborted) throw new VideoRequestError("Facebook took too long to respond. Try again shortly.", 503);
   throw new VideoRequestError("Facebook didn’t provide a playable video. Check that it’s public or try a different Reel.", 422);
 }
