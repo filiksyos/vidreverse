@@ -1,6 +1,5 @@
 "use client";
 
-import { BuildInterest } from "@/components/build-interest";
 import Image from "next/image";
 import type { ReferenceFrame } from "@/lib/reference-frames";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
@@ -162,17 +161,14 @@ export function VideoReverse({ initialUrl = "" }: { initialUrl?: string }) {
           <section ref={resultRef} tabIndex={-1} aria-labelledby="prompt-title" className="relative rounded-xl border-[3px] border-zinc-900 bg-[#fafafa] p-6">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
               <h2 id="prompt-title" className="text-sm font-semibold text-zinc-700">Video recreation prompt</h2>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={copyPrompt}
-                  aria-label="Copy prompt"
-                  className="rounded border-[3px] border-zinc-900 bg-[#ffc480] px-3 py-1.5 text-xs font-medium shadow-[2px_2px_0_0_#18181b] transition-transform hover:-translate-x-px hover:-translate-y-px"
-                >
-                  {copyStatus === "Copied!" ? copyStatus : "Copy"}
-                </button>
-                <BuildInterest />
-              </div>
+              <button
+                type="button"
+                onClick={copyPrompt}
+                aria-label="Copy prompt"
+                className="rounded border-[3px] border-zinc-900 bg-[#ffc480] px-3 py-1.5 text-xs font-medium shadow-[2px_2px_0_0_#18181b] transition-transform hover:-translate-x-px hover:-translate-y-px"
+              >
+                {copyStatus === "Copied!" ? copyStatus : "Copy"}
+              </button>
             </div>
             <span role="status" className={copyStatus.startsWith("Select") ? "mb-2 block text-sm" : "sr-only"}>{copyStatus}</span>
             <div className="max-h-[min(70vh,32rem)] overflow-auto rounded-lg border border-zinc-200 bg-white p-4 text-sm leading-relaxed wrap-break-word text-zinc-800">
